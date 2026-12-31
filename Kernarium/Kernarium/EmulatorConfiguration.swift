@@ -426,10 +426,15 @@ enum GuestSelection {
 }
 
 enum RootfsImage {
-    /// The accepted KDE desktop image (tools/rootfs/desktop/images.json),
-    /// which carries its own session setup. It applies only while the
-    /// settings store no name: a stored name, `rootfs.erofs` included, is kept.
-    static let defaultFilename = "kde-20260929-r2.erofs"
+    /// The Alpine Linux arm64 image embedded in this fork's application bundle.
+    /// The unsigned IPA workflow stages it at the bundle root and this file
+    /// installs it into Documents on launch; the KDE desktop image remains
+    /// selectable when placed in Documents like any other image.
+    static let bundledAlpineFilename = "alpine-arm64.erofs"
+    static let bundledAlpineResource = "alpine-arm64"
+    /// It applies only while the settings store no name: a stored name,
+    /// `rootfs.erofs` included, is kept.
+    static let defaultFilename = "alpine-arm64.erofs"
     static let environmentKey = "KERNARIUM_ROOTFS"
 
     nonisolated static var documentsDirectory: URL {
@@ -437,6 +442,45 @@ enum RootfsImage {
             for: .documentDirectory,
             in: .userDomainMask
         )[0]
+    }
+
+    /// Copies the Alpine image shipped in the application bundle into
+    /// Documents when it is missing there or differs in size from the bundled
+    /// copy, so the picker and the launcher find it like any other image.
+    static func installBundledImageIfNeeded(
+        in directory: URL = documentsDirectory,
+        bundle: Bundle = .main,
+        fileManager: FileManager = .default
+    ) {
+        guard
+            let source =
+                bundle.url(
+                    forResource: bundledAlpineResource,
+                    withExtension: "erofs"
+                )
+                ?? bundle.resourceURL?.appendingPathComponent(
+                    bundledAlpineFilename
+                ),
+            fileManager.fileExists(atPath: source.path)
+        else { return }
+        let destination = directory.appendingPathComponent(
+            bundledAlpineFilename
+        )
+        let sourceSize = (try? fileManager.attributesOfItem(atPath: source.path))?[.size] as? NSNumber
+        let destinationSize = (try? fileManager.attributesOfItem(atPath: destination.path))?[.size] as? NSNumber
+        if let sourceSize, let destinationSize, sourceSize == destinationSize {
+            return
+        }
+        do {
+            if fileManager.fileExists(atPath: destination.path) {
+                try fileManager.removeItem(at: destination)
+            }
+            try fileManager.copyItem(at: source, to: destination)
+        } catch {
+            print(
+                "Kernarium: cannot install bundled \(bundledAlpineFilename): \(error)"
+            )
+        }
     }
 
     /// The runtime names the image in a UBD kernel argument, which cannot

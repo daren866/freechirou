@@ -126,9 +126,10 @@ is in [`../darwin/device/audio/README.md`](../darwin/device/audio/README.md#back
 
 ## Guest storage
 
-A Linux guest boots an image from Documents, defaulting to the accepted KDE
-desktop image `kde-20260929-r2.erofs`
-([`tools/rootfs/desktop`](../tools/rootfs/desktop/README.md)) while keeping any
+A Linux guest boots an image from Documents, defaulting to the bundled Alpine
+Linux arm64 image `alpine-arm64.erofs`, which the application installs from its
+bundle on launch (the accepted KDE desktop image
+`kde-20260929-r2.erofs` stays selectable when present) while keeping any
 previously selected image. An Android guest is a `.kern` bundle in Documents
 ([Android README](../android/lineage-24/README.md#apple-consumers-and-guest-bundles))
 holding the read-only system disk and persistent `guest/data.img` (created on

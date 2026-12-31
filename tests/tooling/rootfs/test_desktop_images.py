@@ -51,22 +51,26 @@ class DesktopImageTests(unittest.TestCase):
                 self.assertRegex(entry["accepted"]["release"], r"^desktop-\d{8}-r\d+$")
                 self.assertIsNotNone(re.fullmatch(r"(zstd,level=\d+|lz4hc)", entry["compression"]))
 
-    def test_kernarium_defaults_to_the_accepted_kde_image(self) -> None:
-        descriptor = json.loads((DESKTOP / "images.json").read_text(encoding="utf-8"))
-        accepted = descriptor["images"]["kde"]["accepted"]["file"]
+    def test_kernarium_defaults_to_the_bundled_alpine_image(self) -> None:
+        # This fork ships Alpine Linux arm64 inside the unsigned IPA instead of
+        # defaulting to the KDE desktop image, which stays selectable.
         kernarium = DESKTOP.parents[2] / "Kernarium"
         source = (kernarium / "Kernarium/EmulatorConfiguration.swift").read_text(encoding="utf-8")
         self.assertEqual(
+            re.findall(r'static let bundledAlpineFilename = "([^"]*)"', source),
+            ["alpine-arm64.erofs"],
+        )
+        self.assertEqual(
             re.findall(r'static let defaultFilename = "([^"]*)"', source),
-            [accepted],
+            ["alpine-arm64.erofs"],
         )
         tests = (kernarium / "KernariumTests/KernariumTests.swift").read_text(encoding="utf-8")
-        self.assertEqual(
-            set(re.findall(r'rootfsFilename == "(kde-[^"]*)"', tests)),
-            {accepted},
+        self.assertGreaterEqual(
+            len(re.findall(r'rootfsFilename == "alpine-arm64\.erofs"', tests)),
+            2,
         )
         self.assertIn(
-            f"`{accepted}`",
+            "`alpine-arm64.erofs`",
             (kernarium / "README.md").read_text(encoding="utf-8"),
         )
 

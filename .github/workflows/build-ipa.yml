@@ -1,0 +1,368 @@
+name: Build unsigned arm64 IPA
+
+# Builds an unsigned arm64 Kernarium IPA for TrollStore and other sideloaders.
+# The application embeds the Alpine Linux arm64 root filesystem built here, the
+# device runtimes are packaged from the commit, and the boot base and Linux
+# kernel are built by this workflow because the upstream project publishes
+# neither. The Android kernel and AOT artifact come from the upstream release
+# the checked-in descriptors already accept.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: unsigned-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rootfs:
+    name: Build Alpine rootfs and boot base
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            erofs-utils \
+            gcc-aarch64-linux-gnu \
+            binutils-aarch64-linux-gnu \
+            libc6-dev-arm64-cross \
+            pkg-config \
+            python3 \
+            curl \
+            ca-certificates
+
+      - name: Build Alpine Linux arm64 root filesystem
+        run: |
+          # The image must hold root-owned files and read Alpine's execute-only
+          # bbsuid, so the build runs as root; .build/alpine stays readable and
+          # is handed back to the runner for the steps that follow.
+          mkdir -p .build/alpine
+          sudo sh ci/build-alpine-rootfs.sh .build/alpine/alpine-arm64.erofs
+          sudo chown -R "$(id -u):$(id -g)" .build/alpine
+          ls -l .build/alpine/alpine-arm64.erofs
+
+      - name: Build aarch64 boot base archive
+        run: |
+          python3 ci/build-boot-base.py \
+            --work .build/boot-base-work \
+            --output .build/boot-base/uml-boot-base-aarch64.cpio.gz \
+            --descriptor .build/boot-base/accepted-aarch64.env
+          python3 tools/rootfs/boot-ramdisk/verify_base.py \
+            --descriptor .build/boot-base/accepted-aarch64.env \
+            --archive .build/boot-base/uml-boot-base-aarch64.cpio.gz
+
+      - name: Upload root filesystem image
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpine-rootfs
+          path: .build/alpine/alpine-arm64.erofs
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload boot base archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-base
+          path: .build/boot-base/uml-boot-base-aarch64.cpio.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  ipa:
+    name: Build unsigned arm64 IPA
+    needs: rootfs
+    runs-on: macos-26
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download Alpine root filesystem image
+        uses: actions/download-artifact@v4
+        with:
+          name: alpine-rootfs
+          path: .build/ci-inputs
+
+      - name: Download boot base archive
+        uses: actions/download-artifact@v4
+        with:
+          name: boot-base
+          path: .build/ci-inputs
+
+      - name: Locate downloaded inputs
+        run: |
+          ALPINE=$(find "$PWD/.build/ci-inputs" -name alpine-arm64.erofs -print -quit)
+          BOOT_BASE=$(find "$PWD/.build/ci-inputs" -name uml-boot-base-aarch64.cpio.gz -print -quit)
+          test -f "$ALPINE"
+          test -f "$BOOT_BASE"
+          JOBS=$(sysctl -n hw.ncpu)
+          [ "$JOBS" -le 4 ] || JOBS=4
+          {
+            echo "ALPINE_ROOTFS=$ALPINE"
+            echo "BOOT_BASE_ARCHIVE=$BOOT_BASE"
+            echo "JOBS=$JOBS"
+          } >> "$GITHUB_ENV"
+
+      - name: Install build tools
+        run: |
+          brew install \
+            autoconf \
+            automake \
+            libtool \
+            gperf \
+            groff \
+            gettext \
+            bison \
+            flex \
+            m4 \
+            make \
+            pkgconf \
+            rsync \
+            ninja \
+            llvm@21 \
+            lld@21
+          VENV="$PWD/.build/gpu-tools-venv"
+          python3 -m venv "$VENV"
+          "$VENV/bin/python" -m pip install --disable-pip-version-check --upgrade pip
+          "$VENV/bin/python" -m pip install --disable-pip-version-check \
+            meson mako packaging pyyaml
+          # Mesa's builds run under env -i with only the tool directory of
+          # PYTHON, MESON and NINJA on PATH; keep bison, flex and m4 beside
+          # them so those builds find the same tools this step installed.
+          for tool in bison flex m4; do
+            ln -sf "$(brew --prefix "$tool")/bin/$tool" "$VENV/bin/$tool"
+          done
+          ln -sf "$(command -v pkg-config)" "$VENV/bin/pkg-config"
+          LLVM_PREFIX=$(brew --prefix llvm@21)
+          LLD_PREFIX=$(brew --prefix lld@21)
+          {
+            echo "LLVM_PREFIX=$LLVM_PREFIX"
+            echo "LLD_PREFIX=$LLD_PREFIX"
+            echo "UML_KERNEL_CC=$LLVM_PREFIX/bin/clang"
+            echo "UML_KERNEL_HOST_CC=$LLVM_PREFIX/bin/clang"
+            echo "UML_KERNEL_LD=$LLD_PREFIX/bin/ld.lld"
+          } >> "$GITHUB_ENV"
+          {
+            echo "$VENV/bin"
+            echo "$LLVM_PREFIX/bin"
+            echo "$LLD_PREFIX/bin"
+            echo "$(brew --prefix bison)/bin"
+            echo "$(brew --prefix flex)/bin"
+            echo "$(brew --prefix m4)/bin"
+          } >> "$GITHUB_PATH"
+
+      - name: Install ldid
+        run: |
+          mkdir -p .build/tools
+          curl -fsSL --retry 5 --retry-delay 2 \
+            -o .build/tools/ldid \
+            https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_arm64
+          chmod 0755 .build/tools/ldid
+          .build/tools/ldid -h 2>&1 | head -n 1 || true
+
+      - name: Configure Git identity
+        run: |
+          git config --global user.name "Kernarium CI"
+          git config --global user.email "kernarium-ci@users.noreply.github.com"
+
+      - name: Ensure the Metal toolchain is installed
+        run: |
+          if ! xcrun -sdk iphoneos --find metal >/dev/null 2>&1; then
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+
+      - name: Prepare dependency sources
+        run: |
+          dependencies/prepare.sh --product ios-network
+          dependencies/prepare.sh --product apple-gpu-vulkan-experiment
+          dependencies/prepare.sh --product kernel-host-tools
+          dependencies/prepare.sh --archive-manifest dependencies/kernel-host-tools/archives.tsv
+
+      - name: Build kernel host tools
+        run: |
+          dependencies/build-kernel-host-tools.sh --jobs "$JOBS"
+
+      - name: Build iOS network dependencies
+        run: |
+          dependencies/build-ios-network.sh --platform ios --jobs "$JOBS"
+
+      - name: Build iOS GPU dependencies
+        run: |
+          dependencies/build-apple-gpu.sh --platform ios --jobs "$JOBS"
+
+      - name: Remove dependency sources to free disk space
+        run: |
+          rm -rf external/sources .build/dependency-cache .build/dependency-build
+
+      - name: Prepare a case-sensitive volume for the kernel source
+        run: |
+          VOLUME_ROOT=/Volumes
+          MOUNT_POINT="$VOLUME_ROOT/kernarium-ksrc"
+          mkdir -p "$MOUNT_POINT"
+          hdiutil create -size 12g -fs "Case-sensitive APFS" \
+            -volname kernarium-ksrc -type SPARSE \
+            "$PWD/.build/kernarium-ksrc.sparseimage"
+          hdiutil attach -nobrowse -mountpoint "$MOUNT_POINT" \
+            "$PWD/.build/kernarium-ksrc.sparseimage"
+          printf '%s\n' "UML_KERNEL_SOURCE_DIR=$MOUNT_POINT/linux" \
+            > kernel/mainline-6.18/source-location.conf
+          echo "KERNEL_MOUNT_POINT=$MOUNT_POINT" >> "$GITHUB_ENV"
+
+      - name: Prepare the kernel source
+        run: |
+          kernel/mainline-6.18/scripts/prepare-source.sh --slice arm64
+
+      - name: Build the arm64 Linux kernel
+        run: |
+          kernel/mainline-6.18/build/build-kernel.sh \
+            --slice arm64 \
+            --build "$PWD/.build/kernel-build-arm64" \
+            --jobs "$JOBS"
+
+      - name: Publish the arm64 Linux kernel artifact
+        run: |
+          . kernel/mainline-6.18/artifacts/accepted-4k.env
+          python3 kernel/mainline-6.18/build/publish-artifact.py \
+            --source "$KERNEL_MOUNT_POINT/linux" \
+            --build "$PWD/.build/kernel-build-arm64" \
+            --slice arm64 \
+            --product linux \
+            --output-root "$PWD/.build/kernel/artifacts" \
+            --release-id "$UML_KERNEL_ARTIFACT_RELEASE_ID" \
+            --objcopy "$LLVM_PREFIX/bin/llvm-objcopy"
+
+      - name: Remove the kernel build tree and source volume
+        run: |
+          hdiutil detach "$KERNEL_MOUNT_POINT"
+          rm -f .build/kernarium-ksrc.sparseimage
+          rm -rf .build/kernel-build-arm64 .build/kernel-cache
+
+      - name: Fetch the accepted Android kernel and AOT artifact
+        run: |
+          . kernel/mainline-6.18/artifacts/accepted-android-4k.env
+          . android/lineage-24/metadata/accepted-release.env
+          RELEASE_TAG=andarium-1.4
+          BASE_URL="https://github.com/imxieyi/Kernarium/releases/download/$RELEASE_TAG"
+          mkdir -p .build/kernel/artifacts .build/android/aot
+          curl -fsSL --retry 5 --retry-delay 2 \
+            "$BASE_URL/$UML_KERNEL_ARTIFACT_DIRECTORY_NAME.tar.gz" |
+            tar -xzf - -C .build/kernel/artifacts
+          curl -fsSL --retry 5 --retry-delay 2 \
+            "$BASE_URL/$LINEAGE24_ACCEPTED_DIRECTORY_NAME-aot.tar.gz" |
+            tar -xzf - -C .build/android/aot
+          mv ".build/android/aot/$LINEAGE24_ACCEPTED_DIRECTORY_NAME-aot" \
+            ".build/android/aot/$LINEAGE24_ACCEPTED_DIRECTORY_NAME"
+
+      - name: Accept the built boot base and kernel
+        run: |
+          . kernel/mainline-6.18/artifacts/accepted-4k.env
+          python3 ci/accept-artifacts.py \
+            --boot-base "$BOOT_BASE_ARCHIVE" \
+            --boot-base-release ci-alpine-arm64-r1 \
+            --kernel-artifact "$PWD/.build/kernel/artifacts/$UML_KERNEL_ARTIFACT_DIRECTORY_NAME"
+          . tools/rootfs/boot-ramdisk/accepted-aarch64.env
+          mkdir -p ".build/rootfs/$UML_BOOT_BASE_RELEASE"
+          cp "$BOOT_BASE_ARCHIVE" \
+            ".build/rootfs/$UML_BOOT_BASE_RELEASE/$UML_BOOT_BASE_FILE"
+          python3 tools/rootfs/boot-ramdisk/verify_base.py --architecture aarch64
+
+      - name: Package the device runtimes
+        run: |
+          # package-ios-frameworks.sh builds the Linux and Android runtime
+          # trees at the same time; keep their combined parallelism bounded.
+          PARALLEL="$JOBS"
+          [ "$PARALLEL" -le 2 ] || PARALLEL=2
+          export CMAKE_BUILD_PARALLEL_LEVEL="$PARALLEL"
+          Kernarium/scripts/package-ios-frameworks.sh --sdk device
+
+      - name: Build the unsigned application
+        run: |
+          DERIVED_DATA="$PWD/.build/kernarium-xcode-derived"
+          xcodebuild \
+            -project Kernarium/Kernarium.xcodeproj \
+            -scheme Kernarium \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$DERIVED_DATA" \
+            -jobs "$JOBS" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+          python3 scripts/check-no-fexcore.py "$DERIVED_DATA/Build/Products"
+          python3 scripts/check-no-x86-engine.py "$DERIVED_DATA/Build/Products"
+          python3 scripts/check-no-aot-diagnostics.py "$DERIVED_DATA/Build/Products"
+          test -d "$DERIVED_DATA/Build/Products/Release-iphoneos/Kernarium.app"
+
+      - name: Check the embedded artifacts
+        run: |
+          APP="$PWD/.build/kernarium-xcode-derived/Build/Products/Release-iphoneos/Kernarium.app"
+          python3 scripts/check-embedded-artifacts.py \
+            --app "$APP" \
+            --kernel arm64 \
+            --kernel android \
+            --aot
+
+      - name: Package the unsigned IPA
+        run: |
+          sh ci/package-ipa.sh \
+            --app "$PWD/.build/kernarium-xcode-derived/Build/Products/Release-iphoneos/Kernarium.app" \
+            --alpine "$ALPINE_ROOTFS" \
+            --ldid "$PWD/.build/tools/ldid" \
+            --entitlements "$PWD/ci/TrollStore.entitlements" \
+            --output "$PWD/.build/ipa/Kernarium-unsigned-arm64.ipa"
+          unzip -l .build/ipa/Kernarium-unsigned-arm64.ipa > .build/ipa/contents.txt
+          for entry in \
+            Info.plist \
+            Kernarium \
+            alpine-arm64.erofs \
+            Frameworks/KRuntime_6_18_4K.framework/KRuntime_6_18_4K \
+            Frameworks/KRuntime_Android_6_18_4K.framework/KRuntime_Android_6_18_4K \
+            Frameworks/KosmicKrisp.framework/KosmicKrisp \
+            Frameworks/MesaEGL.framework/MesaEGL \
+            Frameworks/MesaGallium.framework/MesaGallium \
+            Frameworks/UmlArm64Aot.framework/UmlArm64Aot; do
+            grep -q "Payload/Kernarium.app/$entry\$" .build/ipa/contents.txt ||
+              { echo "missing Payload/Kernarium.app/$entry" >&2; exit 1; }
+          done
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kernarium-unsigned-arm64-ipa
+          path: .build/ipa/Kernarium-unsigned-arm64.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish IPA to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Tag builds publish under the tag; branch and manual builds refresh
+          # the rolling unsigned-ipa release so the IPA is always on Releases.
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG=unsigned-ipa
+          fi
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" \
+              --title "$TAG" \
+              --notes "Unsigned arm64 Kernarium IPA with an embedded Alpine Linux arm64 root filesystem."
+          gh release upload "$TAG" \
+            .build/ipa/Kernarium-unsigned-arm64.ipa --clobber

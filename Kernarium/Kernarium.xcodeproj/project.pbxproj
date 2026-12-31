@@ -200,6 +200,7 @@
 				A10000000000000000000020 /* Embed Frameworks */,
 				A10000000000000000000040 /* Embed KosmicKrisp (device only) */,
 				A10000000000000000000042 /* Embed Lavapipe (Simulator only) */,
+				A10000000000000000000045 /* Embed UmlArm64Aot (when packaged) */,
 				A10000000000000000000044 /* Check embedded artifacts */,
 				A10000000000000000000043 /* Check no FEXCore */,
 			);
@@ -415,6 +416,25 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "\"$SRCROOT/scripts/embed-device-framework.sh\" --optional \"$SRCROOT/../.build/kernarium-xcframeworks/Lavapipe.xcframework\"\n";
+		};
+		A10000000000000000000045 /* Embed UmlArm64Aot (when packaged) */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed UmlArm64Aot (when packaged)";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/scripts/embed-device-framework.sh\" --optional \"$SRCROOT/../.build/kernarium-xcframeworks/UmlArm64Aot.xcframework\"\n";
 		};
 		A10000000000000000000041 /* Check Mac run location */ = {
 			isa = PBXShellScriptBuildPhase;

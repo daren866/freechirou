@@ -5,6 +5,9 @@ import SwiftUI
 @main
 struct KernariumApp: App {
     init() {
+        // The Alpine image rides in the application bundle; Documents is where
+        // the launcher and the picker look for every root filesystem image.
+        RootfsImage.installBundledImageIfNeeded()
         // Before any view: the display and the terminal compile Metal
         // pipelines as they are created, and that reads the shader cache.
         MetalShaderCache.removeIfBloatedBeforeFirstUse()
