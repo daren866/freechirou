@@ -1,7 +1,9 @@
 name: Build unsigned arm64 IPA
 
 # Builds an unsigned arm64 Kernarium IPA (iOS 15.0 and later) for TrollStore
-# and other sideloaders.
+# and other sideloaders. The macOS job uses the macos-15 arm64 pool and selects
+# the preinstalled Xcode 26.3 (iOS 26.2 SDK): the newer macos-26 arm64 pool can
+# fail to acquire a hosted runner under capacity pressure.
 # The application embeds the Alpine Linux arm64 root filesystem built here, the
 # device runtimes are packaged from the commit, and the boot base and Linux
 # kernel are built by this workflow because the upstream project publishes
@@ -84,12 +86,25 @@ jobs:
   ipa:
     name: Build unsigned arm64 IPA
     needs: rootfs
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      # macos-15 defaults to Xcode 16.4, but ships Xcode 26.3 with the
+      # iPhoneOS26.2 SDK. Selecting it explicitly keeps the iOS 26 SDK and
+      # Metal toolchain available while using the less contended arm64 pool.
+      - name: Select Xcode 26
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          xcodebuild -version
+          SDK_VERSION=$(xcrun --sdk iphoneos --show-sdk-version)
+          case "$SDK_VERSION" in
+            26.*) ;;
+            *) printf 'expected iOS 26 SDK, got %s\n' "$SDK_VERSION" >&2; exit 1 ;;
+          esac
 
       - name: Download Alpine root filesystem image
         uses: actions/download-artifact@v4

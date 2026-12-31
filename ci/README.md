@@ -16,7 +16,13 @@ can install and run the application but not use the Metal 4 graphics stack.
 | Job | Runner | Output |
 | --- | --- | --- |
 | `rootfs` | `ubuntu-24.04` | `alpine-arm64.erofs`, `uml-boot-base-aarch64.cpio.gz` |
-| `ipa` | `macos-26` | `Kernarium-unsigned-arm64.ipa` |
+| `ipa` | `macos-15` (arm64, Xcode 26.3) | `Kernarium-unsigned-arm64.ipa` |
+
+The `ipa` job selects `/Applications/Xcode_26.3.app` explicitly because the
+`macos-15` image defaults to Xcode 16.4 while shipping Xcode 26.3 with the
+iPhoneOS26.2 SDK. `macos-15` is used instead of `macos-26` because GitHub's
+newer macOS arm64 pool can fail to acquire a hosted runner under capacity
+pressure; if that happens, re-running the workflow retries runner allocation.
 
 The `rootfs` job builds what the upstream project does not publish:
 
