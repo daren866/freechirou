@@ -25,8 +25,9 @@ newer macOS arm64 pool can fail to acquire a hosted runner under capacity
 pressure. When the `ipa` job is cancelled before any step runs, the
 `retry-on-capacity` job automatically re-runs it (up to two extra attempts);
 real build failures are not retried. If GitHub's macOS arm64 capacity stays
-exhausted, wait and re-run the workflow manually or run the job on a
-self-hosted arm64 macOS runner.
+exhausted, use the `runner_label` input of a manual run to target a self-hosted
+arm64 macOS runner (the selected Xcode must ship the iOS 26 SDK), or wait and
+re-run the workflow once GitHub's arm64 pool recovers.
 
 The `rootfs` job builds what the upstream project does not publish:
 
