@@ -384,3 +384,37 @@ jobs:
               --notes "Unsigned arm64 Kernarium IPA with an embedded Alpine Linux arm64 root filesystem."
           gh release upload "$TAG" \
             .build/ipa/Kernarium-unsigned-arm64.ipa --clobber
+
+  retry-on-capacity:
+    name: Retry when no macOS runner was acquired
+    needs: ipa
+    if: >-
+      always() &&
+      (needs.ipa.result == 'cancelled' || needs.ipa.result == 'failure') &&
+      github.run_attempt < 3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Retry only when the ipa job never got a runner
+        run: |
+          # Wait for the run to finish recording the ipa job's final state.
+          for _ in $(seq 1 12); do
+            STATE=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.status')
+            [ "$STATE" = completed ] && break
+            sleep 10
+          done
+          IPA_JOB=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.name == "Build unsigned arm64 IPA") | {conclusion, runner_name, step_count: (.steps | length)}] | .[0]')
+          echo "$IPA_JOB"
+          if printf '%s' "$IPA_JOB" | jq -e \
+            '.conclusion == "cancelled" and .runner_name == null and .step_count == 0' >/dev/null; then
+            echo "No hosted macOS runner was acquired; retrying the ipa job."
+            gh run rerun "$GITHUB_RUN_ID" --failed
+          else
+            echo "The ipa job ran on a runner or failed for another reason; not retrying."
+          fi

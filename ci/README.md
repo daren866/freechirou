@@ -22,7 +22,11 @@ The `ipa` job selects `/Applications/Xcode_26.3.app` explicitly because the
 `macos-15` image defaults to Xcode 16.4 while shipping Xcode 26.3 with the
 iPhoneOS26.2 SDK. `macos-15` is used instead of `macos-26` because GitHub's
 newer macOS arm64 pool can fail to acquire a hosted runner under capacity
-pressure; if that happens, re-running the workflow retries runner allocation.
+pressure. When the `ipa` job is cancelled before any step runs, the
+`retry-on-capacity` job automatically re-runs it (up to two extra attempts);
+real build failures are not retried. If GitHub's macOS arm64 capacity stays
+exhausted, wait and re-run the workflow manually or run the job on a
+self-hosted arm64 macOS runner.
 
 The `rootfs` job builds what the upstream project does not publish:
 
