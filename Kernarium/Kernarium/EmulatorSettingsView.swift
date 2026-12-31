@@ -68,7 +68,7 @@ struct EmulatorSettingsView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             Form {
                 Section("Hardware") {
                     Toggle("Retina mode", isOn: $configuration.retinaMode)
@@ -90,13 +90,17 @@ struct EmulatorSettingsView: View {
 
                     Stepper(
                         "vCPUs: \(configuration.vCPUCount)",
-                        value: $configuration.vCPUCount,
+                        value: Binding(
+                            get: { configuration.vCPUCount },
+                            set: { newCount in
+                                let oldCount = configuration.vCPUCount
+                                configuration.vCPUCount = newCount
+                                configuration.vCPUCountChanged(from: oldCount)
+                            }
+                        ),
                         in: 1...maximumVCPUCount
                     )
                     .accessibilityIdentifier("vCPUCountStepper")
-                    .onChange(of: configuration.vCPUCount) { oldCount, _ in
-                        configuration.vCPUCountChanged(from: oldCount)
-                    }
 
                     // Where no size fits (the bound is zero) the stepper has no
                     // size to offer, so it is left out.
@@ -219,9 +223,9 @@ struct EmulatorSettingsView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-                .onChange(of: configuration.rootfsFilename) { _, filename in
+                .onChange(of: configuration.rootfsFilename) { _ in
                     let background = BackgroundSettings(defaults: defaults)
-                    backgroundMode = background.mode(forGuest: filename)
+                    backgroundMode = background.mode(forGuest: configuration.rootfsFilename)
                 }
 
                 Section {

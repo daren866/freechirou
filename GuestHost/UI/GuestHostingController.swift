@@ -11,7 +11,7 @@ import UIKit
 class GuestHostingController<Content: View>: UIHostingController<Content> {
     /// Nil lets SwiftUI or its navigation child supply the preference.
     private var deferredEdges: ScreenEdges?
-    private var pointerLockWatcher: PointerLockWatcher?
+    private var pointerLockWatcher: AnyObject?
     private var wantsPointerLock: (@MainActor () -> Bool)?
     /// The backing of the root view and of its window as they were before
     /// the guest's display painted them black, for the screens that follow
@@ -28,7 +28,9 @@ class GuestHostingController<Content: View>: UIHostingController<Content> {
         wanted: @escaping @MainActor () -> Bool, changed: @escaping @MainActor (Bool) -> Void
     ) {
         wantsPointerLock = wanted
-        pointerLockWatcher = PointerLockWatcher(controller: self, wantsLock: wanted, changed: changed)
+        if #available(iOS 18.0, *) {
+            pointerLockWatcher = PointerLockWatcher(controller: self, wantsLock: wanted, changed: changed)
+        }
     }
 
     override var prefersPointerLocked: Bool { wantsPointerLock?() ?? false }
@@ -122,6 +124,7 @@ class GuestHostingController<Content: View>: UIHostingController<Content> {
 /// reports when iOS has done it. Observation reports a change on
 /// whichever thread made it, so the hop to the main actor does not carry the
 /// root's generic type.
+@available(iOS 18.0, *)
 @MainActor
 private final class PointerLockWatcher {
     private let wantsLock: @MainActor () -> Bool

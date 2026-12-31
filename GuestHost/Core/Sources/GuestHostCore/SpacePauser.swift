@@ -45,7 +45,7 @@ public final class SpacePauser {
     /// unless a test says otherwise.
     public init(
         effects: any SpacePauseEffects,
-        wait: @escaping (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+        wait: @escaping (Duration) async -> Void = { try? await UmlClock.sleep(for: $0) }
     ) {
         self.effects = effects
         self.wait = wait

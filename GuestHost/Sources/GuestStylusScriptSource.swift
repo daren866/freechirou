@@ -55,7 +55,7 @@ final class GuestStylusScriptSource {
         poller = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 self?.checkForStart()
-                try? await Task.sleep(for: .milliseconds(100))
+                try? await UmlClock.sleep(for: .milliseconds(100))
             }
         }
     }
@@ -89,7 +89,7 @@ final class GuestStylusScriptSource {
         }
         print("Kernarium: stylus script: start, \(steps.count) steps")
         run = Task { @MainActor in
-            let clock = ContinuousClock()
+            let clock = UmlClock()
             let began = clock.now
             for step in steps {
                 if Task.isCancelled { return }

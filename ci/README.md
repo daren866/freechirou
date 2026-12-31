@@ -1,9 +1,15 @@
 # Unsigned arm64 IPA
 
 This directory builds the unsigned arm64 Kernarium IPA for TrollStore and
-other sideloaders. The workflow is
+other sideloaders, with `MinimumOSVersion` 15.0. The workflow is
 [`.github/workflows/build-ipa.yml`](../.github/workflows/build-ipa.yml); no
 Apple signing identity or provisioning profile is used anywhere.
+
+The application and its device frameworks target iOS 15.0 on arm64. Code that
+uses newer system APIs (Liquid Glass, pointer lock, Observation, the iOS 16
+clocks, Metal 4 device probing) is guarded so the bundle can load on iOS 15;
+the guest's hardware GPU path still needs Metal 4 on iOS 26, so iOS 15 devices
+can install and run the application but not use the Metal 4 graphics stack.
 
 ## What the workflow builds
 

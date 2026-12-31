@@ -90,7 +90,7 @@ private func finished(
             }
         }
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(seconds))
+            try? await UmlClock.sleep(for: .seconds(seconds))
             if !settled.done {
                 settled.done = true
                 continuation.resume(returning: nil)

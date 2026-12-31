@@ -89,7 +89,7 @@ struct SerialConsoleTests {
         _ = try await eventually { recorder.count >= count }
         // Anything an action produced beyond the expectation comes from the
         // same I/O-thread write; give a stray byte time to land.
-        try await Task.sleep(for: .milliseconds(50))
+        try await UmlClock.sleep(for: .milliseconds(50))
         return recorder.take()
     }
 

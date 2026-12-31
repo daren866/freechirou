@@ -9,9 +9,9 @@ import Testing
 /// expectation can take a reading (`#expect` cannot call a mutating member).
 private final class Watch {
     var notice = GraphicsNotice()
-    private let start = ContinuousClock.now
+    private let start = UmlClock.now
 
-    private func at(_ seconds: Int) -> ContinuousClock.Instant {
+    private func at(_ seconds: Int) -> UmlClockInstant {
         start.advanced(by: .seconds(seconds))
     }
 

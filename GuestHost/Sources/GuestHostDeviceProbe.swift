@@ -20,6 +20,7 @@ enum GuestHostDeviceProbe {
         #if targetEnvironment(simulator)
         return nil
         #else
+        guard #available(iOS 26.0, *) else { return nil }
         return GuestDeviceRequirement(supportsMetal4: MTLCreateSystemDefaultDevice()?.supportsFamily(.metal4) ?? false)
         #endif
     }

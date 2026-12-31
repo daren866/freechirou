@@ -261,21 +261,21 @@ struct RunStopTests {
 
     @Test func aWriteBackThatFinishesReturnsAtOnce() {
         let stop = RunStop()
-        let before = ContinuousClock.now
+        let before = UmlClock.now
         let outcome = StopSettle.run(for: stop, within: .seconds(30)) { Self.settledGuest }
         #expect(outcome == .answered(Self.settledGuest))
-        #expect(ContinuousClock.now - before < .seconds(5))
+        #expect(UmlClock.now - before < .seconds(5))
     }
 
     @Test func aWriteBackThatNeverReturnsIsLeftAtTheBound() {
         let stop = RunStop()
         let release = DispatchSemaphore(value: 0)
-        let before = ContinuousClock.now
+        let before = UmlClock.now
         let outcome = StopSettle.run(for: stop, within: .milliseconds(200)) {
             release.wait()
             return Self.settledGuest
         }
-        let took = ContinuousClock.now - before
+        let took = UmlClock.now - before
         #expect(outcome == .timedOut)
         #expect(took >= .milliseconds(150) && took < .seconds(5), "the wait was \(took)")
         release.signal()

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import Combine
 import Foundation
-import Observation
 
 /// What the coordinator reads from the application that owns it, live, each
 /// time it needs it: the runtime's side, the guest, the screen and whether the
@@ -49,91 +49,90 @@ extension JitCoordinatorHost {
 /// preparation (`JitDriver.prepareJit`) takes seconds, and it never blocks the
 /// main thread.
 @MainActor
-@Observable
-public final class JitCoordinator {
+public final class JitCoordinator: ObservableObject {
     /// What the application says about the JIT, and what the process has done
     /// about it. `currentStatus` adds the guest as it is now.
-    public var status: JitStatus
+    @Published public var status: JitStatus
     /// The debugger is preparing the executable memory for a start, which the
     /// boot screen says while it takes the seconds it takes.
-    public var preparingJit = false
+    @Published public var preparingJit = false
     /// StikDebug can be opened, as read when the attachment is (`refresh`);
     /// a preview plays it.
-    public var stikDebugOpenable = false
+    @Published public var stikDebugOpenable = false
     /// Whether a preview, which has no runtime, plays prepared memory that
     /// holds the guest.
-    public var previewJitFits = true
+    @Published public var previewJitFits = true
     /// What the runtime last answered to a request to prepare, or nil before
     /// the first. A runtime that cannot make executable memory answers
     /// `unsupported`, which the status keeps as one failure with the others.
-    public private(set) var lastPrepareAnswer: JitAnswer?
+    @Published public private(set) var lastPrepareAnswer: JitAnswer?
     /// The runtime reported that this copy cannot prepare JIT memory.
     public var preparationUnsupported: Bool {
         status.region == .failed && lastPrepareAnswer == .unsupported
     }
     /// Why the last `startOnJit` did not use the JIT, or nil when it used it,
     /// or before the first start.
-    public private(set) var lastStartFallback: JitAnswer?
+    @Published public private(set) var lastStartFallback: JitAnswer?
 
     /// The application that owns this coordinator.
-    @ObservationIgnored public weak var host: (any JitCoordinatorHost)?
+    public weak var host: (any JitCoordinatorHost)?
     /// How the call reaches StikDebug; nil where nothing can (a preview, the
     /// Simulator, a build without the JIT).
-    @ObservationIgnored public var stikDebug: StikDebugLink?
+    public var stikDebug: StikDebugLink?
     /// Where a start's line about the JIT goes (the console); a test records it.
-    @ObservationIgnored public var log: (String) -> Void
+    public var log: (String) -> Void
     /// Where the coordinator's other lines go, each whole with the
     /// application's name ("Andarium: JIT ready"); a test records them.
-    @ObservationIgnored public var console: (String) -> Void = { print($0) }
+    public var console: (String) -> Void = { print($0) }
     /// The clock the wait counts its limit by, in seconds, and what it sleeps
     /// with between two reads; a test replaces both.
-    @ObservationIgnored public var waitClock: @MainActor () -> TimeInterval = { MonotonicClock.suspendingSeconds() }
-    @ObservationIgnored public var waitSleep: @MainActor (Duration) async -> Void = { duration in
-        try? await Task.sleep(for: duration)
+    public var waitClock: @MainActor () -> TimeInterval = { MonotonicClock.suspendingSeconds() }
+    public var waitSleep: @MainActor (Duration) async -> Void = { duration in
+        try? await UmlClock.sleep(for: duration)
     }
     /// What the wait's deadline sleeps with, apart from the poll's
     /// `waitSleep`: a test replaces it to reach the deadline.
-    @ObservationIgnored public var deadlineSleep: @MainActor (Duration) async -> Void = { duration in
-        try? await Task.sleep(for: duration)
+    public var deadlineSleep: @MainActor (Duration) async -> Void = { duration in
+        try? await UmlClock.sleep(for: duration)
     }
     /// What the watch for a debugger that attaches after a timeout sleeps
     /// with between two reads, apart from the wait's own sleeps: a test
     /// replaces it.
-    @ObservationIgnored public var watchSleep: @MainActor (Duration) async -> Void = { duration in
-        try? await Task.sleep(for: duration)
+    public var watchSleep: @MainActor (Duration) async -> Void = { duration in
+        try? await UmlClock.sleep(for: duration)
     }
 
     /// The application's name on the lines the coordinator prints.
-    @ObservationIgnored public let logPrefix: String
-    @ObservationIgnored private let engineName: String
-    @ObservationIgnored private let fallbackLine: @MainActor (JitStatus) -> String?
+    public let logPrefix: String
+    private let engineName: String
+    private let fallbackLine: @MainActor (JitStatus) -> String?
     /// The request to the debugger that is under way, which a start that comes
     /// while it runs waits for.
-    @ObservationIgnored private var jitWork: Task<Void, Never>?
-    @ObservationIgnored private var waitForFrame: (@MainActor () async -> Void)?
-    @ObservationIgnored private var launchPreparation: (@MainActor () -> Void)?
+    private var jitWork: Task<Void, Never>?
+    private var waitForFrame: (@MainActor () async -> Void)?
+    private var launchPreparation: (@MainActor () -> Void)?
     /// The guest the application offers, which the memory is prepared for
     /// while there is none.
-    @ObservationIgnored private var jitStandard: JitShape?
+    private var jitStandard: JitShape?
     /// The call to StikDebug, which answers when the system has opened it or
     /// has not, the wait for a debugger that is read at every turn of its
     /// poll, and the deadline that ends the wait whether or not the poll runs
     /// (it pauses while the application is not the active one, and a window
     /// beside StikDebug can stay inactive for as long as the person likes). A
     /// start, Home going away and the memory being prepared end all three.
-    @ObservationIgnored private var stikDebugOpening: Task<Void, Never>?
-    @ObservationIgnored private var stikDebugPoll: Task<Void, Never>?
-    @ObservationIgnored private var stikDebugDeadline: Task<Void, Never>?
+    private var stikDebugOpening: Task<Void, Never>?
+    private var stikDebugPoll: Task<Void, Never>?
+    private var stikDebugDeadline: Task<Void, Never>?
     /// The watch that follows a timeout (`watchForLateAttach`), which they
     /// end as well.
-    @ObservationIgnored private var stikDebugWatch: Task<Void, Never>?
+    private var stikDebugWatch: Task<Void, Never>?
     /// Tells the tasks of a call that ended from the ones of the call that
     /// replaced it: a task that is still unwinding does nothing.
-    @ObservationIgnored private var stikDebugGeneration = 0
-    @ObservationIgnored private var askingStart: AskingStart?
-    @ObservationIgnored private var startQuestion: JitQuestion?
-    @ObservationIgnored private var remembersStartWithoutJit = false
-    @ObservationIgnored private let turningOnAgainClearsChoice: Bool
+    private var stikDebugGeneration = 0
+    private var askingStart: AskingStart?
+    private var startQuestion: JitQuestion?
+    private var remembersStartWithoutJit = false
+    private let turningOnAgainClearsChoice: Bool
 
     /// `logPrefix` names the application on the lines it prints ("Andarium:
     /// JIT ready"), which its benchmark tooling reads, and `engineName` the

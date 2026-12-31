@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import Observation
+import Combine
 
 /// One start's question. The first answer settles it and freezes the reason.
 @MainActor
-@Observable
-public final class JitQuestion {
+public final class JitQuestion: ObservableObject {
     public enum Reason: Equatable, Sendable {
         case noDebugger
         case failed
@@ -21,19 +20,19 @@ public final class JitQuestion {
     }
 
     public let shape: JitShape
-    public private(set) var reason: Reason
+    @Published public private(set) var reason: Reason
     public var preparing: Bool { reason == .stillPreparing }
     /// A preparation that began while the question was visible uses the
     /// ordinary preparing state. This flag identifies the bound's notice.
-    public private(set) var preparationExceededBound: Bool
+    @Published public private(set) var preparationExceededBound: Bool
 
     struct Resolution {
         let answer: Answer
         let reason: Reason
     }
 
-    @ObservationIgnored private(set) var resolution: Resolution?
-    @ObservationIgnored private var waiter: CheckedContinuation<Resolution, Never>?
+    private(set) var resolution: Resolution?
+    private var waiter: CheckedContinuation<Resolution, Never>?
 
     /// Builds the question at a particular preparation state.
     public init(shape: JitShape, reason: Reason, preparationExceededBound: Bool = false) {

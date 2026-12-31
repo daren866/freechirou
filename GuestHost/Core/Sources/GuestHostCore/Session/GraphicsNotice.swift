@@ -27,8 +27,8 @@ public struct GraphicsNotice: Equatable, Sendable {
     public private(set) var isShowing = false
 
     private var count: UInt64?
-    private var shownAt: ContinuousClock.Instant?
-    private var lastRefusalAt: ContinuousClock.Instant?
+    private var shownAt: UmlClockInstant?
+    private var lastRefusalAt: UmlClockInstant?
 
     public init() {}
 
@@ -37,7 +37,7 @@ public struct GraphicsNotice: Equatable, Sendable {
     /// went backwards belongs to a new display and is a new baseline too.
     /// Returns whether a notice appeared with this reading.
     @discardableResult
-    public mutating func record(refusals: UInt64, at now: ContinuousClock.Instant) -> Bool {
+    public mutating func record(refusals: UInt64, at now: UmlClockInstant) -> Bool {
         expire(at: now)
         defer { count = refusals }
         guard let before = count, refusals > before else { return false }
@@ -55,7 +55,7 @@ public struct GraphicsNotice: Equatable, Sendable {
     }
 
     /// Takes the notice away after `visibleFor`, if nobody has yet.
-    public mutating func expire(at now: ContinuousClock.Instant) {
+    public mutating func expire(at now: UmlClockInstant) {
         guard isShowing, let shownAt, shownAt.duration(to: now) >= Self.visibleFor else { return }
         isShowing = false
         self.shownAt = nil
@@ -66,5 +66,30 @@ public struct GraphicsNotice: Equatable, Sendable {
     public mutating func dismiss() {
         isShowing = false
         shownAt = nil
+    }
+
+    // Hosts built for iOS 16 and later may pass a `ContinuousClock.Instant`
+    // from their own clock. Both clocks are monotonic and continuous, so the
+    // interval from each clock's origin is the same reading.
+    @available(iOS 16.0, *)
+    private static var continuousOrigin = ContinuousClock.now
+
+    @available(iOS 16.0, *)
+    private static var umlOrigin = UmlClock.now
+
+    @available(iOS 16.0, *)
+    private static func mapped(_ instant: ContinuousClock.Instant) -> UmlClockInstant {
+        umlOrigin + continuousOrigin.duration(to: instant)
+    }
+
+    @available(iOS 16.0, *)
+    @discardableResult
+    public mutating func record(refusals: UInt64, at now: ContinuousClock.Instant) -> Bool {
+        record(refusals: refusals, at: Self.mapped(now))
+    }
+
+    @available(iOS 16.0, *)
+    public mutating func expire(at now: ContinuousClock.Instant) {
+        expire(at: Self.mapped(now))
     }
 }

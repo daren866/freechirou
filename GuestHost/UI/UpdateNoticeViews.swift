@@ -71,8 +71,8 @@ struct UpdateDetailList<Glyph: View>: View {
             }
         }
         .onAppear { if notice.offer == nil { dismiss() } }
-        .onChange(of: notice.offer == nil) { _, withdrawn in
-            if withdrawn { dismiss() }
+        .onChange(of: notice.offer == nil) { _ in
+            if notice.offer == nil { dismiss() }
         }
     }
 
@@ -154,7 +154,7 @@ struct UpdateDetailSheet<Glyph: View>: View {
     @ViewBuilder let glyph: () -> Glyph
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             UpdateDetailList(notice: notice, glyph: glyph)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
@@ -162,7 +162,6 @@ struct UpdateDetailSheet<Glyph: View>: View {
                     }
                 }
         }
-        .presentationSizing(.form)
     }
 }
 

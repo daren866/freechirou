@@ -3,7 +3,7 @@
 """Configure scratch trees through the Apple toolchain at each deployment target.
 
 Every Apple platform builds at the one floor the toolchain names for it: macOS
-at 27.0, iOS and the iOS Simulator at 26.0. A tree whose CMake cache or command
+at 27.0, iOS and the iOS Simulator at 15.0. A tree whose CMake cache or command
 line holds another target, another platform's floor included, must fail to
 configure rather than build at it.
 """
@@ -20,7 +20,7 @@ import tempfile
 from pathlib import Path
 
 # The deployment floor of each platform. iOS and the iOS Simulator share one.
-FLOORS = {"macos": "27.0", "ios": "26.0", "ios-simulator": "26.0"}
+FLOORS = {"macos": "27.0", "ios": "15.0", "ios-simulator": "15.0"}
 PLATFORMS = tuple(FLOORS)
 CACHE_ENTRY = re.compile(r"^CMAKE_OSX_DEPLOYMENT_TARGET:[A-Z]+=(.*)$", re.MULTILINE)
 

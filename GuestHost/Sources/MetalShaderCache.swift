@@ -2,6 +2,7 @@
 
 import Darwin
 import Foundation
+import GuestHostCore
 
 /// Keeps the Metal shader cache only while its index is small.
 ///
@@ -147,7 +148,7 @@ nonisolated enum MetalShaderCache {
             return
         }
         #endif
-        let clock = ContinuousClock()
+        let clock = UmlClock()
         let start = clock.now
         let limit = megabytes(indexLimit)
         do {

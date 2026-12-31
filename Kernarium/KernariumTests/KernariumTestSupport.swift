@@ -11,11 +11,11 @@ func eventually(
     every interval: Duration = .milliseconds(10),
     _ condition: () -> Bool
 ) async throws -> Bool {
-    let clock = ContinuousClock()
+    let clock = UmlClock()
     let deadline = clock.now.advanced(by: limit)
     while !condition() {
         guard clock.now < deadline else { return false }
-        try await Task.sleep(for: interval)
+        try await UmlClock.sleep(for: interval)
     }
     return true
 }

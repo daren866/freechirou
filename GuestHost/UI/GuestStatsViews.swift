@@ -52,7 +52,7 @@ struct GuestStatsPill<CPUAccessory: View>: View {
         .fixedSize()
         .padding(.horizontal, 14)
         .frame(height: HudPlacement.capsuleHeight)
-        .glassEffect(.regular, in: .capsule)
+        .umlGlassCapsule()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
     }

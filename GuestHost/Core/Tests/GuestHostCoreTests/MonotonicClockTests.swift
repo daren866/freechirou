@@ -9,7 +9,7 @@ struct MonotonicClockTests {
     @Test func bothClocksCountFromTheFirstReadingAndOnlyForward() async throws {
         let continuous = MonotonicClock.continuousSeconds()
         let suspending = MonotonicClock.suspendingSeconds()
-        try await Task.sleep(for: .milliseconds(60))
+        try await UmlClock.sleep(for: .milliseconds(60))
         let continuousLater = MonotonicClock.continuousSeconds()
         let suspendingLater = MonotonicClock.suspendingSeconds()
         // Not the system boot time (hours or days), which is what the readings replace.

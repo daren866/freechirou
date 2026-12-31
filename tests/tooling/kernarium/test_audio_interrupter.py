@@ -244,7 +244,7 @@ class ProjectTests(unittest.TestCase):
         self.assertNotIn("DEVELOPMENT_TEAM", project)
         identifiers = set(re.findall(r"PRODUCT_BUNDLE_IDENTIFIER = (.*?);", project))
         self.assertEqual(identifiers, {'"$(KERNARIUM_BUNDLE_IDENTIFIER)AudioInterrupter"'})
-        self.assertIn("IPHONEOS_DEPLOYMENT_TARGET = 26.0;", project)
+        self.assertIn("IPHONEOS_DEPLOYMENT_TARGET = 15.0;", project)
 
     def test_the_scheme_builds_the_application(self) -> None:
         scheme = (

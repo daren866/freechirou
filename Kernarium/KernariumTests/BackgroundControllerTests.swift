@@ -14,7 +14,7 @@ struct BackgroundControllerTests {
     private func settle(_ condition: () -> Bool) async {
         let deadline = DispatchTime.now() + .seconds(2)
         while !condition() && DispatchTime.now() < deadline {
-            try? await Task.sleep(for: .milliseconds(5))
+            try? await UmlClock.sleep(for: .milliseconds(5))
         }
     }
 

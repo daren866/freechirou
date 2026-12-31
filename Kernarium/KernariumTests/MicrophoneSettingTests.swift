@@ -93,7 +93,7 @@ struct MicrophoneSettingTests {
         microphone?.setOn(true)
         microphone = nil
         permission.answer(.granted)
-        try await Task.sleep(for: .milliseconds(300))
+        try await UmlClock.sleep(for: .milliseconds(300))
         #expect(runtime.told == [true])
     }
 

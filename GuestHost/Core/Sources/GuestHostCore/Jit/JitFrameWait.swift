@@ -21,10 +21,10 @@ public final class JitFrameWait {
         await withTaskCancellationHandler {
             guard !Task.isCancelled else { return }
             await withCheckedContinuation { continuation in
-                let expires = ContinuousClock.now + .milliseconds(200)
+                let expires = UmlClock.now + .milliseconds(200)
                 frame.continuation = continuation
                 frame.deadline = Task {
-                    do { try await Task.sleep(until: expires, clock: .continuous) } catch { return }
+                    do { try await UmlClock.sleep(until: expires) } catch { return }
                     frame.finish()
                 }
                 let stop = startUpdates { frame.updated() }

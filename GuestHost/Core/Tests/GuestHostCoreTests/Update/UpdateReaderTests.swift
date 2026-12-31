@@ -185,9 +185,9 @@ struct UpdateReaderTests {
         let url = address(host)
         let task = Task { await reader.fetch(url) }
         // The request is under way once the stub has seen it.
-        let deadline = ContinuousClock.now + .seconds(10)
-        while StubProtocol.requests(to: host).isEmpty, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(10))
+        let deadline = UmlClock.now + .seconds(10)
+        while StubProtocol.requests(to: host).isEmpty, UmlClock.now < deadline {
+            try? await UmlClock.sleep(for: .milliseconds(10))
         }
         #expect(!StubProtocol.requests(to: host).isEmpty)
         task.cancel()
@@ -200,7 +200,7 @@ struct UpdateReaderTests {
         let reader = StubProtocol.reader()
         let url = address(host)
         let task = Task {
-            try? await Task.sleep(for: .seconds(30))
+            try? await UmlClock.sleep(for: .seconds(30))
             return await reader.fetch(url)
         }
         task.cancel()

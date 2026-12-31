@@ -121,14 +121,14 @@ struct FrameRelayTests {
 
         // The hop to the main thread cannot run before this test yields.
         runtime.deliver(try buffer(4))
-        try await Task.sleep(for: .milliseconds(200))
+        try await UmlClock.sleep(for: .milliseconds(200))
         #expect(shown == [4], "an armed mirror shows what the runtime delivers")
 
         runtime.deliver(try buffer(6))
         mirror.disarm()
         #expect(runtime.lettingGo == 1)
         #expect(!mirror.isHolding)
-        try await Task.sleep(for: .milliseconds(200))
+        try await UmlClock.sleep(for: .milliseconds(200))
         #expect(shown == [4], "nothing is shown after the mirror was disarmed")
     }
 }

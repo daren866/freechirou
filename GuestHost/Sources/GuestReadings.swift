@@ -104,7 +104,7 @@ extension GuestReadings {
         read: () async -> UInt64?,
         receive: (UInt64) -> Void,
         afterReading: () async -> Void = {},
-        sleep: (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+        sleep: (Duration) async -> Void = { try? await UmlClock.sleep(for: $0) }
     ) async {
         while !Task.isCancelled, wanted() {
             if let refusals = await read(), !Task.isCancelled {

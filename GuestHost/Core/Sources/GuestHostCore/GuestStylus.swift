@@ -157,11 +157,11 @@ public final class GuestStylusState {
     private var lastReport = -Double.infinity
     private let clock: () -> Double
     typealias HoverSleep = @MainActor (
-        ContinuousClock.Instant, @escaping @MainActor () -> Void
+        UmlClockInstant, @escaping @MainActor () -> Void
     ) -> Task<Void, Never>
-    private let hoverClock: () -> ContinuousClock.Instant
+    private let hoverClock: () -> UmlClockInstant
     private let hoverSleep: HoverSleep
-    private var hoverDeadline: ContinuousClock.Instant
+    private var hoverDeadline: UmlClockInstant
     private var hoverExpiry: Task<Void, Never>?
     private var hoverGeneration: UInt64 = 0
 
@@ -181,7 +181,7 @@ public final class GuestStylusState {
     public convenience init(sink: @escaping Sink, clock: @escaping () -> Double = { MonotonicClock.continuousSeconds() }) {
         self.init(sink: sink, clock: clock, hoverClock: { .now }, hoverSleep: { deadline, wake in
             Task {
-                do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+                do { try await UmlClock.sleep(until: deadline) } catch { return }
                 guard !Task.isCancelled else { return }
                 wake()
             }
@@ -190,7 +190,7 @@ public final class GuestStylusState {
 
     init(
         sink: @escaping Sink, clock: @escaping () -> Double,
-        hoverClock: @escaping () -> ContinuousClock.Instant, hoverSleep: @escaping HoverSleep
+        hoverClock: @escaping () -> UmlClockInstant, hoverSleep: @escaping HoverSleep
     ) {
         self.sink = sink
         self.clock = clock

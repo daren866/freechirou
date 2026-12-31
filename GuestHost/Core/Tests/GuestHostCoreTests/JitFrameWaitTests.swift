@@ -25,7 +25,7 @@ private final class DisplayUpdates {
 @MainActor
 struct JitFrameWaitTests {
     @Test func anUnavailableScreenUsesTheDeadline() async {
-        let started = ContinuousClock.now
+        let started = UmlClock.now
         await JitFrameWait.wait { _ in nil }
         #expect(started.duration(to: .now) >= .milliseconds(150))
     }

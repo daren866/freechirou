@@ -73,7 +73,7 @@ nonisolated final class CoreHapticsPlayer: HapticPlayer, @unchecked Sendable {
         private let log: @Sendable (String) -> Void
         private let lock = NSLock()
         private var running = false
-        private var failedAt: ContinuousClock.Instant?
+        private var failedAt: UmlClockInstant?
         private var players: [any CHHapticPatternPlayer] = []
         private var tone: (any CHHapticPatternPlayer)?
         /// When the tone ends by itself, on the engine's clock.
@@ -105,7 +105,7 @@ nonisolated final class CoreHapticsPlayer: HapticPlayer, @unchecked Sendable {
         /// Starts the engine unless it runs. A failure is not tried again for a second.
         func ensureRunning() -> Bool {
             if lock.withLock({ running }) { return true }
-            let now = ContinuousClock.now
+            let now = UmlClock.now
             if let failed = lock.withLock({ failedAt }), now - failed < .seconds(1) { return false }
             do {
                 try engine.start()

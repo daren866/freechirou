@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import Combine
 import Foundation
-import Observation
 
 /// What iOS does with a controller's Home (Guide) button while the application
 /// is in front. The person chooses it in Settings (iOS 27), and where iOS keeps
@@ -41,16 +41,16 @@ public struct GamepadControllerKind: Hashable, Sendable {
 /// the way to the page of Settings that gives it to the application. Each kind
 /// of controller is told once, in each `scope` (a virtual machine), and not
 /// again once the person saw the notice or changed the setting.
-@MainActor @Observable public final class GamepadGuideButtonNotice {
-    public private(set) var isShowing = false
+@MainActor public final class GamepadGuideButtonNotice: ObservableObject {
+    @Published public private(set) var isShowing = false
 
-    @ObservationIgnored private let settings: any GamepadGuideButtonSettings
-    @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let storedKey: String
-    @ObservationIgnored private var connected: [GamepadControllerKind] = []
-    @ObservationIgnored private var owner = GamepadGuideButtonOwner.unknown
+    private let settings: any GamepadGuideButtonSettings
+    private let defaults: UserDefaults
+    private let storedKey: String
+    private var connected: [GamepadControllerKind] = []
+    private var owner = GamepadGuideButtonOwner.unknown
     /// The notice that is up has been on the screen.
-    @ObservationIgnored private var seen = false
+    private var seen = false
 
     public init(settings: any GamepadGuideButtonSettings, defaults: UserDefaults = .standard, scope: String? = nil) {
         self.settings = settings

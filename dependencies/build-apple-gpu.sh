@@ -101,7 +101,7 @@ esac
 # floor; the iOS device and Simulator products build at the iOS floor. Each
 # platform below sets DEPLOYMENT_TARGET to its own.
 MACOS_DEPLOYMENT_TARGET=27.0
-IOS_DEPLOYMENT_TARGET=26.0
+IOS_DEPLOYMENT_TARGET=15.0
 
 SOFTWARE=0
 MESA_SOFTWARE_DRIVERS=

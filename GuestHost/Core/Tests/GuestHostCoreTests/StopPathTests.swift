@@ -50,12 +50,12 @@ struct StopPathTests {
         let release = DispatchSemaphore(value: 0)
         #expect(stop.enter())
         stop.request()
-        let before = ContinuousClock.now
+        let before = UmlClock.now
         #expect(deliver(stop, calls, within: .milliseconds(200)) {
             release.wait()
             return Self.settle(.confirmed)
         })
-        let took = ContinuousClock.now - before
+        let took = UmlClock.now - before
         #expect(calls.all == ["settle", "stop"])
         #expect(took >= .milliseconds(150) && took < .seconds(5), "the stop came after \(took)")
         // The guest that did not answer was still reached: it is not asked

@@ -87,7 +87,7 @@ final class GuestSpacePause: ObservableObject {
             RunSpace.nextCheck(freeBytes: $0)
         },
         wait: @escaping (Duration) async -> Void = {
-            try? await Task.sleep(for: $0)
+            try? await UmlClock.sleep(for: $0)
         }
     ) {
         self.idleInterval = idleInterval
@@ -138,7 +138,7 @@ final class GuestSpacePause: ObservableObject {
     private func watchSpace() async {
         while !Task.isCancelled {
             guard wantsWatch else {
-                try? await Task.sleep(for: idleInterval)
+                try? await UmlClock.sleep(for: idleInterval)
                 continue
             }
             let free = freeSpace()
@@ -146,7 +146,7 @@ final class GuestSpacePause: ObservableObject {
                 await pauseGuest(freeBytes: free)
                 continue
             }
-            try? await Task.sleep(for: checkInterval(free))
+            try? await UmlClock.sleep(for: checkInterval(free))
         }
     }
 
@@ -244,7 +244,7 @@ final class GuestSpacePause: ObservableObject {
         pause = current
         run.stop()
         Task { [weak self] in
-            try? await Task.sleep(for: Self.shutDownBound)
+            try? await UmlClock.sleep(for: Self.shutDownBound)
             guard let self, self.pause?.working == .shuttingDown else { return }
             self.pause?.working = nil
         }
@@ -281,7 +281,7 @@ final class GuestSpacePause: ObservableObject {
     private func answerFromHarness() async {
         guard let harness else { return }
         while !Task.isCancelled {
-            try? await Task.sleep(for: answerInterval)
+            try? await UmlClock.sleep(for: answerInterval)
             guard let current = pause, current.working == nil,
                 let answer = harness.answer()
             else { continue }

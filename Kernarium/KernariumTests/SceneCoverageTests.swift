@@ -75,7 +75,7 @@ struct SceneCoverageTests {
         view.layoutIfNeeded()
         root.view.setNeedsLayout()
         root.view.layoutIfNeeded()
-        try await Task.sleep(for: .milliseconds(200))
+        try await UmlClock.sleep(for: .milliseconds(200))
         #expect(reports.count == 1)
     }
 }

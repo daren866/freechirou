@@ -139,7 +139,7 @@ foreach(_archive IN LISTS _archives)
     if(NOT _magic STREQUAL "213c617263683e0a")
         message(FATAL_ERROR "${PREFIX}/lib/${_archive} is not a static archive")
     endif()
-    uml_verify_apple_binary(PATH "${PREFIX}/lib/${_archive}" PLATFORM ${_mach_platform} MINOS 26.0)
+    uml_verify_apple_binary(PATH "${PREFIX}/lib/${_archive}" PLATFORM ${_mach_platform} MINOS 15.0)
 endforeach()
 
 # The receipt names symbols each archive must define, so an archive is the

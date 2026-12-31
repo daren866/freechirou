@@ -309,7 +309,7 @@ struct GuestStoragePanel<Icon: View, Dial: View>: View {
         } note: {
             freeSpace.foregroundStyle(.secondary)
         }
-        .glassEffect(.regular, in: .rect(cornerRadius: 30))
+        .umlGlassRectangle(cornerRadius: 30)
     }
 }
 

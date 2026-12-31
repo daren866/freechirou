@@ -140,7 +140,7 @@ struct GuestRunEndTests {
             },
             "the application's guest did not start: \(launcher.phase)"
         )
-        try await Task.sleep(for: .seconds(5))
+        try await UmlClock.sleep(for: .seconds(5))
         // Each poll repeats the stop request, so it polls four times a second.
         let ended = try await eventually(
             within: .seconds(90),
@@ -164,7 +164,7 @@ struct GuestRunEndTests {
             display.layoutIfNeeded()
             window.rootViewController?.view.setNeedsLayout()
             window.rootViewController?.view.layoutIfNeeded()
-            try await Task.sleep(for: .milliseconds(500))
+            try await UmlClock.sleep(for: .milliseconds(500))
             #expect(launcher.phase == .ended(result: 0))
         }
         #expect(

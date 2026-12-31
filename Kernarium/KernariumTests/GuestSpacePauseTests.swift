@@ -190,13 +190,13 @@ struct GuestSpacePauseTests {
     private func until(_ condition: () -> Bool) async {
         let deadline = DispatchTime.now() + .seconds(5)
         while !condition() && DispatchTime.now() < deadline {
-            try? await Task.sleep(for: .milliseconds(5))
+            try? await UmlClock.sleep(for: .milliseconds(5))
         }
     }
 
     /// Lets the watch run for a while, to show that it does nothing.
     private func quiet() async {
-        try? await Task.sleep(for: .milliseconds(150))
+        try? await UmlClock.sleep(for: .milliseconds(150))
     }
 
     // MARK: Watch

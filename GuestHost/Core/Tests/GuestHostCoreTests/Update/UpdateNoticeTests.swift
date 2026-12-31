@@ -143,7 +143,7 @@ struct UpdateNoticeTests {
             let wait: (Duration) async throws -> Void = { duration in
                 state.waits.append(duration)
                 if state.cancelWait { throw CancellationError() }
-                if state.slowWait { try await Task.sleep(for: .milliseconds(100)) }
+                if state.slowWait { try await UmlClock.sleep(for: .milliseconds(100)) }
             }
             let canOpen: (URL) -> Bool = { url in state.installed.contains(url.scheme ?? "") }
             let open: (URL) -> Void = { url in state.opened.append(url) }
@@ -387,7 +387,7 @@ struct UpdateNoticeTests {
         let h = harness([file()])
         h.fetcher.hold()
         let first = Task { await h.notice.readWhenHomeShows(moment: { true }) }
-        while h.fetcher.count == 0 { try? await Task.sleep(for: .milliseconds(5)) }
+        while h.fetcher.count == 0 { try? await UmlClock.sleep(for: .milliseconds(5)) }
         #expect(h.notice.reading)
         await h.notice.readWhenHomeShows(moment: { true })
         #expect(h.fetcher.count == 1)

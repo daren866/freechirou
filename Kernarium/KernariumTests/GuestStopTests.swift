@@ -159,20 +159,20 @@ struct GuestStopTests {
         let latch = launcher.runBegan()
         #expect(latch.enter())
 
-        let before = ContinuousClock.now
+        let before = UmlClock.now
         launcher.stop()
         // The guest is slow to answer, and the screen's closing waits for none
         // of it.
-        #expect(ContinuousClock.now - before < .milliseconds(500))
+        #expect(UmlClock.now - before < .milliseconds(500))
         try #require(await until { sequence.all == ["settle began"] })
-        try await Task.sleep(for: .milliseconds(300))
+        try await UmlClock.sleep(for: .milliseconds(300))
         #expect(sequence.all == ["settle began"], "the host stopped the guest while it wrote back")
 
         release.signal()
         try #require(await until { sequence.all.count >= 4 }, "the stop was not made again")
         latch.end()
         launcher.finished(result: 0)
-        try await Task.sleep(for: .milliseconds(200))
+        try await UmlClock.sleep(for: .milliseconds(200))
         let calls = sequence.all
         #expect(Array(calls.prefix(3)) == ["settle began", "settle ended", "stop"])
         #expect(calls.filter { $0.hasPrefix("settle") }.count == 2, "the guest was asked more than once")
@@ -201,10 +201,10 @@ struct GuestStopTests {
         }
         let latch = launcher.runBegan()
         #expect(latch.enter())
-        let before = ContinuousClock.now
+        let before = UmlClock.now
         launcher.stop()
         try #require(await until { !sequence.all.isEmpty }, "the host's stop never came")
-        let waited = ContinuousClock.now - before
+        let waited = UmlClock.now - before
         #expect(
             waited >= .seconds(3) && waited < .seconds(9),
             "the stop came after \(waited), not at the bound"
@@ -244,7 +244,7 @@ struct GuestStopTests {
         try #require(await until { sequence.all.count >= 8 }, "the stop was not made again")
         latch.end()
         launcher.finished(result: 0)
-        try await Task.sleep(for: .milliseconds(200))
+        try await UmlClock.sleep(for: .milliseconds(200))
         let calls = sequence.all
         #expect(calls.filter { $0 == "settle" }.count == 3, "the guest was asked \(calls)")
         #expect(Array(calls.prefix(6)) == ["settle", "stop", "settle", "stop", "settle", "stop"])

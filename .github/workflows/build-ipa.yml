@@ -1,6 +1,7 @@
 name: Build unsigned arm64 IPA
 
-# Builds an unsigned arm64 Kernarium IPA for TrollStore and other sideloaders.
+# Builds an unsigned arm64 Kernarium IPA (iOS 15.0 and later) for TrollStore
+# and other sideloaders.
 # The application embeds the Alpine Linux arm64 root filesystem built here, the
 # device runtimes are packaged from the commit, and the boot base and Linux
 # kernel are built by this workflow because the upstream project publishes
@@ -299,6 +300,8 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$DERIVED_DATA" \
             -jobs "$JOBS" \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            ARCHS=arm64 \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \

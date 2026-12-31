@@ -29,17 +29,17 @@ private final class Run {
     @MainActor
     final class HoverTime {
         struct Wake {
-            let deadline: ContinuousClock.Instant
+            let deadline: UmlClockInstant
             let action: @MainActor () -> Void
             let task: Task<Void, Never>
         }
 
-        private var now = ContinuousClock.now
+        private var now = UmlClock.now
         private(set) var wake: Wake?
 
-        func read() -> ContinuousClock.Instant { now }
+        func read() -> UmlClockInstant { now }
 
-        func sleep(until deadline: ContinuousClock.Instant, wake action: @escaping @MainActor () -> Void)
+        func sleep(until deadline: UmlClockInstant, wake action: @escaping @MainActor () -> Void)
             -> Task<Void, Never>
         {
             let task = Task<Void, Never> {}

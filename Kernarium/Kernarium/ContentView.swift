@@ -123,9 +123,9 @@ struct ContentView: View {
         .sheet(isPresented: $settingsPresented) {
             EmulatorSettingsView()
         }
-        .onChange(of: settingsPresented) { _, presented in
+        .onChange(of: settingsPresented) { _ in
             // The sheet takes the keys, the on-screen keyboard's among them.
-            if presented { framebufferKeyboardVisible = false }
+            if settingsPresented { framebufferKeyboardVisible = false }
         }
         .onAppear {
             serialConsole.startObserving()
@@ -165,26 +165,27 @@ struct ContentView: View {
         ) { _ in
             GuestPictureInPicture.shared.refresh()
         }
-        .onChange(of: spacePause.pause != nil) { _, paused in
+        .onChange(of: spacePause.pause != nil) { _ in
             // The screen over the guest says why it is paused, and a sheet
             // or a keyboard would cover it.
+            let paused = spacePause.pause != nil
             launcher.spacePauseChanged(paused)
             guard paused else { return }
             settingsPresented = false
             framebufferKeyboardVisible = false
             serialConsole.resignFirstResponder()
         }
-        .onChange(of: guestViewMode) { _, mode in
+        .onChange(of: guestViewMode) { _ in
             // The serial console covers the display: nothing the Pencil held
             // on it goes on, UIKit may not say that it ended, and a late
             // hover callback behind the console reaches nothing.
-            launcher.displayCoveredChanged(mode != .framebuffer)
+            launcher.displayCoveredChanged(guestViewMode != .framebuffer)
         }
-        .onChange(of: launcher.phase) { _, phase in
+        .onChange(of: launcher.phase) { _ in
             GuestPictureInPicture.shared.guestRunningChanged(phase == .running)
             // Nothing is left to type into, and the keyboard would cover
             // the notice.
-            guard case .ended = phase else { return }
+            guard case .ended = launcher.phase else { return }
             framebufferKeyboardVisible = false
             serialConsole.resignFirstResponder()
         }
@@ -303,8 +304,8 @@ struct ContentView: View {
             floatingIcon(systemName: systemName)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
-        .glassEffectID(identifier, in: floatingButtonNamespace)
+        .umlGlassInteractiveCircle()
+        .umlGlassEffectID(identifier, in: floatingButtonNamespace)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityIdentifier(identifier)
     }
@@ -543,7 +544,7 @@ private struct GuestRestartingBadge: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .glassEffect(.regular, in: .capsule)
+        .umlGlassCapsule()
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("guestRestartingBadge")
@@ -660,7 +661,7 @@ private struct GuestNoticeCard: View {
         }
         .padding(20)
         .frame(maxWidth: 320)
-        .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        .umlGlassRectangle(cornerRadius: 20)
     }
 }
 

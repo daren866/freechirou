@@ -90,7 +90,7 @@ struct SpacePauseGuestTests {
     /// runtime cannot say.
     private func usedOverASecond() async throws -> UInt64? {
         let before = await effects.guestProcessorTime()
-        try await Task.sleep(for: .seconds(1))
+        try await UmlClock.sleep(for: .seconds(1))
         guard let before, let after = await effects.guestProcessorTime() else {
             return nil
         }
@@ -144,14 +144,14 @@ struct SpacePauseGuestTests {
 
         // Below the line the guest is suspended, and holds still.
         try setFreeSpace(mebibytes: 700)
-        let began = ContinuousClock.now
+        let began = UmlClock.now
         try #require(
             try await eventually(within: .seconds(180), every: .milliseconds(100)) {
                 space.pause?.stage == .paused
             },
             "the guest was not paused: \(String(describing: space.pause))"
         )
-        say("paused after \(ContinuousClock.now - began)")
+        say("paused after \(UmlClock.now - began)")
         let policy = try #require(GuestPersistence.shared.background)
         #expect(policy.spaceHeld)
         #expect(space.pause?.ending == .stop)
@@ -282,7 +282,7 @@ struct SpacePauseGuestTests {
         say("started once there was room: \(launcher.guestName) runs")
 
         // A launch makes one run, and this one is over.
-        try await Task.sleep(for: .seconds(5))
+        try await UmlClock.sleep(for: .seconds(5))
         let ended = try await eventually(
             within: .seconds(120),
             every: .milliseconds(250)
